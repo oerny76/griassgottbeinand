@@ -89,6 +89,15 @@
     let share = true; // Biermenge am Stammtisch zählen
     let saving = false;
     const box = h("div", {});
+    let draftLoc = loc; // Location für den nächsten Start (am Stammtischtag vorbelegt, sonst frei)
+    const curLoc = () => (state.open ? state.open.location : draftLoc) || "";
+    const catalog = h("datalist", { id: "dkLocList" }); // Katalog optional als Vorschlag, freie Eingabe bleibt möglich
+    rpc("app_locations").then((names) => names.forEach((n) => catalog.append(h("option", { value: n })))).catch(() => {});
+    const locField = () => {
+      const inp = h("input", { type: "text", list: "dkLocList", maxlength: "80", placeholder: "Location (optional)", autocomplete: "off", "aria-label": "Location", value: curLoc(),
+        oninput: (e) => { const v = e.target.value.replace(/\s+/g, " ").trim(); if (state.open) { state.open.location = v; save(state); } else draftLoc = v; } });
+      return h("div", { style: "margin:0 0 10px" }, inp, catalog);
+    };
     const commit = () => { save(state); draw(); };
     // Biere dieses Abends aus allen lokalen Deckeln, die gezählt wurden
     const sharedBeers = (date, exceptId) => state.book.filter((b) => b.date === date && b.shared && b.id !== exceptId).reduce((a, b) => a + (b.beers || 0), 0);
@@ -100,7 +109,7 @@
         onchange: (e) => {
           const p = root.Deckel.parsePrice(e.target.value);
           item.price = p;
-          if (p != null) state.prices[priceKey(loc, item.label)] = p;
+          if (p != null) state.prices[priceKey(curLoc(), item.label)] = p;
           commit();
         },
       });
@@ -114,7 +123,7 @@
     }
 
     function add(label, cat) {
-      const remembered = state.prices[priceKey(loc, label)];
+      const remembered = state.prices[priceKey(curLoc(), label)];
       root.Deckel.addItem(state.open.items, label, cat, remembered == null ? null : remembered);
       commit();
     }
@@ -126,7 +135,8 @@
       if (!o) {
         return [card("Mein Bierdeggl",
           h("p", { class: "muted", style: "margin:0 0 10px" }, "Schreib auf, was du bestellst, und lass dir am Ende die Schlussrechnung geben."),
-          h("button", { class: "primary full", onclick: () => { state.open = { started: today(), location: loc, items: [] }; commit(); } }, "Neuen Bierdeggl starten"),
+          locField(),
+          h("button", { class: "primary full", onclick: () => { state.open = { started: today(), location: draftLoc, items: [] }; commit(); } }, "Neuen Bierdeggl starten"),
           note())];
       }
       const s = root.Deckel.summary(o.items);
@@ -134,7 +144,8 @@
       const addFree = () => { const v = free.value.trim(); if (!v) { free.focus(); return; } add(v, "other"); };
       free.addEventListener("keydown", (e) => { if (e.key === "Enter") addFree(); });
       return [card("Mein Bierdeggl",
-        h("p", { class: "muted small", style: "margin:0 0 8px" }, `${dateShort(o.started)}${o.location ? " · " + o.location : ""}`),
+        h("p", { class: "muted small", style: "margin:0 0 8px" }, dateShort(o.started)),
+        locField(),
         h("ul", { class: "chips" }, CHIPS.map(([label, cat]) => h("li", {}, h("button", { type: "button", class: "chip", onclick: () => add(label, cat) }, "+ " + label)))),
         h("div", { class: "inline", style: "margin-top:10px" }, free, h("button", { type: "button", onclick: addFree }, "Hinzufügen")),
         o.items.length ? h("div", { style: "margin-top:12px" }, o.items.map(lineView)) : h("p", { class: "muted", style: "margin:12px 0 0" }, "Noch nichts bestellt."),

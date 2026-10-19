@@ -790,7 +790,7 @@
       footer());
     $app.classList.add("tabs");
     $app.replaceChildren(root, tabBar(admin));
-    window.Deckel.mount(() => ({ location: d.meeting && d.meeting.location ? d.meeting.location.name : "", meetingDate: d.meeting && d.meeting.date === todayBerlin() ? d.meeting.date : null }));
+    window.Deckel.mount(() => ({ location: d.meeting && d.meeting.date === todayBerlin() && d.meeting.location ? d.meeting.location.name : "", meetingDate: d.meeting && d.meeting.date === todayBerlin() ? d.meeting.date : null }));
   }
 
   // Für die Home-Bildschirm-App (iPhone): eigener Speicher, deshalb Link oder Code hier einfügen.
