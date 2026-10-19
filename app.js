@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const { h, card, options, rpc, toast, euro, dateShort, dateLong, dateDay, stripGast, safeUrl, act, session, hooks } = window.App;
+  const { h, card, options, rpc, locationSearch, toast, euro, dateShort, dateLong, dateDay, stripGast, safeUrl, act, session, hooks } = window.App;
   const NS = "http://www.w3.org/2000/svg";
   const $app = document.getElementById("app");
 
@@ -239,10 +239,9 @@
   function locationForm(d) {
     const tgt = chairTarget(d);
     const cur = tgt.scope === "next" ? null : d.meeting && d.meeting.location; // beim nächsten Stammtisch ist noch keine Location bekannt
-    const list = h("datalist", { id: "locList" });
     const known = new Set();
-    rpc("app_locations").then((names) => { names.forEach((n) => { known.add(n); list.append(h("option", { value: n })); }); sync(); }).catch(() => {});
-    const loc = h("input", { id: "loc", type: "text", list: "locList", maxlength: "80", placeholder: cur ? "Name der neuen Location" : "Name der Location", autocomplete: "off" });
+    const search = locationSearch({ id: "loc", placeholder: cur ? "Name der neuen Location" : "Name der Location", onInput: () => sync(), onResults: (names) => { names.forEach((n) => known.add(n)); sync(); } });
+    const loc = search.input;
     const street = h("input", { type: "text", maxlength: "80", placeholder: "Straße und Hausnummer", autocomplete: "off" });
     const zip = h("input", { type: "text", maxlength: "10", placeholder: "PLZ", inputmode: "numeric", autocomplete: "off" });
     const city = h("input", { type: "text", maxlength: "60", placeholder: "Ort", autocomplete: "off" });
@@ -258,10 +257,9 @@
       hint.textContent = isKnown ? "Bekannte Location: Adresse und Website sind schon gespeichert." : "Neue Location: bitte Adresse und gern die Website ergänzen.";
       if (!isNew) [street, zip, city, url].forEach((i) => { i.value = ""; });
     }
-    loc.addEventListener("input", sync);
     sync();
     return h("div", { class: "stack" },
-      h("div", {}, h("label", { for: "loc" }, cur ? `Andere Location für den nächsten Termin (aktuell: ${cur.name})` : tgt.scope === "next" && tgt.date ? `Location für den nächsten Stammtisch am ${dateShort(tgt.date)}` : "Location für den nächsten Termin"), loc, list),
+      h("div", {}, h("label", { for: "loc" }, cur ? `Andere Location für den nächsten Termin (aktuell: ${cur.name})` : tgt.scope === "next" && tgt.date ? `Location für den nächsten Stammtisch am ${dateShort(tgt.date)}` : "Location für den nächsten Termin"), search.el),
       hint, addr,
       h("button", {
         class: "primary full",

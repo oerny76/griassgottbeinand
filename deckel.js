@@ -39,7 +39,7 @@
 (function (root) {
   "use strict";
   if (typeof document === "undefined" || !root.App) return;
-  const { h, card, euro, dateShort, toast, rpc } = root.App;
+  const { h, card, euro, dateShort, toast, rpc, locationSearch } = root.App;
   const KEY = "stammtisch_deckel_v1";
   // "beer" zählt für die Bier-Statistik (Radler, Alkoholfreies, Spezi und Essen nicht).
   const CHIPS = [
@@ -91,12 +91,11 @@
     const box = h("div", {});
     let draftLoc = loc; // Location für den nächsten Start (am Stammtischtag vorbelegt, sonst frei)
     const curLoc = () => (state.open ? state.open.location : draftLoc) || "";
-    const catalog = h("datalist", { id: "dkLocList" }); // Katalog optional als Vorschlag, freie Eingabe bleibt möglich
-    rpc("app_locations").then((names) => names.forEach((n) => catalog.append(h("option", { value: n })))).catch(() => {});
-    const locField = () => {
-      const inp = h("input", { type: "text", list: "dkLocList", maxlength: "80", placeholder: "Location (optional)", autocomplete: "off", "aria-label": "Location", value: curLoc(),
-        oninput: (e) => { const v = e.target.value.replace(/\s+/g, " ").trim(); if (state.open) { state.open.location = v; save(state); } else draftLoc = v; } });
-      return h("div", { style: "margin:0 0 10px" }, inp, catalog);
+    const locField = () => { // Vorschläge live aus der Datenbank, freie Eingabe bleibt möglich
+      const f = locationSearch({ placeholder: "Location (optional)", value: curLoc(),
+        onInput: (v) => { if (state.open) { state.open.location = v; save(state); } else draftLoc = v; } });
+      f.el.style.margin = "0 0 10px";
+      return f.el;
     };
     const commit = () => { save(state); draw(); };
     // Biere dieses Abends aus allen lokalen Deckeln, die gezählt wurden

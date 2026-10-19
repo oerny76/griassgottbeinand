@@ -430,3 +430,7 @@ details.more > summary small { font-weight: 500; color: var(--muted); margin-lef
 .doc-fee:last-child { border-bottom: 0; padding-bottom: 0; }
 .doc-fee strong { flex: 0 0 auto; text-align: right; white-space: nowrap; }
 mark { background: color-mix(in srgb, var(--brand) 30%, transparent); color: inherit; border-radius: 3px; }
+
+.suggest { margin-top: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+.suggest-item { display: block; width: 100%; min-height: 44px; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; justify-content: flex-start; font-weight: 400; }
+.suggest-item:last-child { border-bottom: 0; }

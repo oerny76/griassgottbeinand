@@ -141,10 +141,42 @@
     }
   }
 
+  // Eingabefeld mit Live-Suche in der Datenbank (app_search_locations). Freie Eingabe bleibt möglich.
+  // opts: { id, placeholder, value, maxlength, onInput(wert), onResults(treffer) }; liefert { el, input }.
+  function locationSearch(opts = {}) {
+    const input = h("input", { id: opts.id, type: "text", maxlength: String(opts.maxlength || 80), placeholder: opts.placeholder || "", autocomplete: "off", "aria-label": opts.label || "Location", value: opts.value || "" });
+    const list = h("div", { class: "suggest", role: "listbox", hidden: true });
+    let timer = 0, seq = 0;
+    const clear = () => { list.hidden = true; list.replaceChildren(); };
+    function find() {
+      const q = input.value.replace(/\s+/g, " ").trim();
+      const mine = ++seq;
+      if (!q) { clear(); return; }
+      rpc("app_search_locations", { p_q: q }).then((rows) => {
+        if (mine !== seq) return;
+        rows = Array.isArray(rows) ? rows : [];
+        if (opts.onResults) opts.onResults(rows.map((r) => r.name));
+        const shown = rows.filter((r) => r.name !== q);
+        list.replaceChildren(...shown.map((r) => h("button", { type: "button", class: "suggest-item", role: "option", onclick: () => {
+          input.value = r.name; seq++; clear();
+          if (opts.onInput) opts.onInput(r.name);
+          if (opts.onResults) opts.onResults([r.name]);
+        } }, h("strong", {}, r.name), r.city ? h("span", { class: "muted small" }, ` · ${r.city}`) : null)));
+        list.hidden = !shown.length;
+      }).catch(() => { if (mine === seq) clear(); });
+    }
+    input.addEventListener("input", () => {
+      if (opts.onInput) opts.onInput(input.value.replace(/\s+/g, " ").trim());
+      clearTimeout(timer); timer = setTimeout(find, 200);
+    });
+    input.addEventListener("blur", () => setTimeout(clear, 150));
+    return { el: h("div", {}, input, list), input };
+  }
+
   function forgetToken() { store.clear(); token = ""; }
 
   window.App = {
-    h, card, options, rpc, toast, euro, dateShort, dateLong, dateDay, stripGast, safeUrl, act, friendly,
+    h, card, options, rpc, locationSearch, toast, euro, dateShort, dateLong, dateDay, stripGast, safeUrl, act, friendly,
     hooks, session, forgetToken, setToken, hasToken: () => !!token,
   };
 })();
