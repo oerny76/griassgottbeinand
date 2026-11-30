@@ -606,24 +606,30 @@
     if (!b) return null;
     const fee = b.fee != null ? euro.format(b.fee) : "";
     if (b.done) {
+      const none = !b.reported.length;
       return h("section", { class: "card" }, h("h2", {}, "Danke für deine Meldung"),
-        h("p", { style: "margin:0" }, `Nicht gratuliert haben: ${b.reported.join(", ")}.`),
-        h("p", { class: "muted small", style: "margin:8px 0 0" }, "Alle haben eine Meldung bekommen. Fehlt jemand oder stimmt etwas nicht, sag dem Admin Bescheid."));
+        h("p", { style: "margin:0" }, none ? "Alle haben dir gratuliert. Schön!" : `Nicht gratuliert haben: ${b.reported.join(", ")}.`),
+        h("p", { class: "muted small", style: "margin:8px 0 0" }, "Alle haben eine Meldung bekommen. Stimmt etwas nicht, sag dem Admin Bescheid."));
     }
     const picked = new Set();
     const rows = memberNames(d).filter((n) => n !== d.me.name).map((n) => {
       const cb = h("input", { type: "checkbox", id: "bd-" + n, onchange: () => { cb.checked ? picked.add(n) : picked.delete(n); sync(); } });
-      return h("label", { class: "row", for: "bd-" + n, style: "justify-content:flex-start;gap:10px;min-height:40px;cursor:pointer" }, cb, h("span", {}, n));
+      return h("label", { class: "pick", for: "bd-" + n }, cb, h("span", {}, n));
     });
     const btn = h("button", { type: "button", class: "primary full", disabled: true, onclick: (e) => {
       const names = [...picked];
       if (!confirm(`${names.join(", ")}: Strafe${fee ? " (" + fee + ")" : ""} eintragen? Danach bekommen alle eine Meldung.`)) return;
       act(e.currentTarget, () => rpc("app_report_birthday", { p_members: names }), (r) => `Eingetragen für ${r.members.join(", ")}.`);
     } }, "Melden");
+    const allBtn = h("button", { type: "button", class: "full", onclick: (e) => {
+      if (picked.size) { toast("Du hast Mitglieder angekreuzt. Tippe auf \"Melden\" oder nimm die Häkchen heraus.", true); return; }
+      if (!confirm("Alle haben dir gratuliert? Danach bekommen alle eine Meldung und es wird nichts eingetragen.")) return;
+      act(e.currentTarget, () => rpc("app_report_birthday", { p_members: [] }), "Danke, alle bekommen die Meldung.");
+    } }, "Alle haben gratuliert");
     function sync() { btn.disabled = picked.size === 0; btn.textContent = picked.size ? `Melden (${picked.size})` : "Melden"; }
     return h("section", { class: "card" }, h("h2", {}, "Gestern war dein Geburtstag 🎂"),
-      h("p", { class: "muted small", style: "margin:0 0 8px" }, `Wer hat dir nicht gratuliert? Für jeden wird die Strafe${fee ? " von " + fee : ""} eingetragen und alle bekommen eine Meldung. Das geht nur heute und nur einmal.`),
-      h("div", {}, rows), h("div", { style: "margin-top:10px" }, btn));
+      h("p", { class: "muted small", style: "margin:0 0 8px" }, `Wer hat dir nicht gratuliert? Kreuze die Namen an. Für jeden wird die Strafe${fee ? " von " + fee : ""} eingetragen und alle bekommen eine Meldung. Das geht nur heute und nur einmal.`),
+      h("div", { class: "stack" }, rows), h("div", { class: "stack", style: "margin-top:12px" }, btn, allBtn));
   }
 
   // Kacheln aus den vorhandenen Daten. Nichts davon ist neu berechnet oder geschätzt.
