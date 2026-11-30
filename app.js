@@ -599,6 +599,33 @@
         listEl));
   }
 
+  // Tag nach dem eigenen Geburtstag: Das Geburtstagskind meldet, wer nicht gratuliert hat. Für jeden wird die Strafe aus dem Katalog gebucht,
+  // danach geht eine Meldung an alle (Datenbank: app_report_birthday, db/birthday_forgotten.sql). Die Karte gibt es nur an diesem einen Tag.
+  function birthdayCard(d) {
+    const b = d.bday_report;
+    if (!b) return null;
+    const fee = b.fee != null ? euro.format(b.fee) : "";
+    if (b.done) {
+      return h("section", { class: "card" }, h("h2", {}, "Danke für deine Meldung"),
+        h("p", { style: "margin:0" }, `Nicht gratuliert haben: ${b.reported.join(", ")}.`),
+        h("p", { class: "muted small", style: "margin:8px 0 0" }, "Alle haben eine Meldung bekommen. Fehlt jemand oder stimmt etwas nicht, sag dem Admin Bescheid."));
+    }
+    const picked = new Set();
+    const rows = memberNames(d).filter((n) => n !== d.me.name).map((n) => {
+      const cb = h("input", { type: "checkbox", id: "bd-" + n, onchange: () => { cb.checked ? picked.add(n) : picked.delete(n); sync(); } });
+      return h("label", { class: "row", for: "bd-" + n, style: "justify-content:flex-start;gap:10px;min-height:40px;cursor:pointer" }, cb, h("span", {}, n));
+    });
+    const btn = h("button", { type: "button", class: "primary full", disabled: true, onclick: (e) => {
+      const names = [...picked];
+      if (!confirm(`${names.join(", ")}: Strafe${fee ? " (" + fee + ")" : ""} eintragen? Danach bekommen alle eine Meldung.`)) return;
+      act(e.currentTarget, () => rpc("app_report_birthday", { p_members: names }), (r) => `Eingetragen für ${r.members.join(", ")}.`);
+    } }, "Melden");
+    function sync() { btn.disabled = picked.size === 0; btn.textContent = picked.size ? `Melden (${picked.size})` : "Melden"; }
+    return h("section", { class: "card" }, h("h2", {}, "Gestern war dein Geburtstag 🎂"),
+      h("p", { class: "muted small", style: "margin:0 0 8px" }, `Wer hat dir nicht gratuliert? Für jeden wird die Strafe${fee ? " von " + fee : ""} eingetragen und alle bekommen eine Meldung. Das geht nur heute und nur einmal.`),
+      h("div", {}, rows), h("div", { style: "margin-top:10px" }, btn));
+  }
+
   // Kacheln aus den vorhandenen Daten. Nichts davon ist neu berechnet oder geschätzt.
   function tilesBlock(d, goTab) {
     const o = d.my_open, b = d.birthday, t = d.budget, a = d.absences_year;
@@ -769,7 +796,7 @@
     const today = new Date(todayBerlin() + "T12:00:00").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
     // Nur der geöffnete Tab wird gebaut (der Statistik-Tab lädt Daten).
     const pages = {
-      start: () => [window.Trip.active(todayBerlin()) ? tripBanner(d.me.name) : null, heroCard(d), moreCard(d), tilesBlock(d, goTab)],
+      start: () => [window.Trip.active(todayBerlin()) ? tripBanner(d.me.name) : null, heroCard(d), birthdayCard(d), moreCard(d), tilesBlock(d, goTab)],
       trip: () => [window.Trip.page(h, todayBerlin(), () => goTab("start"), d.me.name)],
       satzung: () => [window.Satzung.page(h, "satzung", () => goTab("start"))],
       gebuehren: () => [window.Satzung.page(h, "gebuehren", () => goTab("start"))],
