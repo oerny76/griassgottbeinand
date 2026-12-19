@@ -434,3 +434,13 @@ mark { background: color-mix(in srgb, var(--brand) 30%, transparent); color: inh
 .suggest { margin-top: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
 .suggest-item { display: block; width: 100%; min-height: 44px; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; justify-content: flex-start; font-weight: 400; }
 .suggest-item:last-child { border-bottom: 0; }
+
+/* Countdown, Wetter-Tipp, Geburtstags-Banner, Konfetti */
+.hero .countdown { margin: 8px 0 0; font-weight: 700; }
+.hero .wx-tip { margin: 8px 0 0; font-weight: 600; }
+.hero .wx-tip[hidden] { display: none; }
+.bday { margin: 0 0 12px; padding: 12px 14px; border-radius: 16px; background: var(--accent); color: #2a2200; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 10px; }
+.bday.today { box-shadow: 0 0 0 3px rgba(242, 193, 78, .45); }
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 60; }
+.confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: confetti-fall linear forwards; }
+@keyframes confetti-fall { to { top: 105%; transform: translateX(40px) rotate(720deg); opacity: .8; } }

@@ -7,6 +7,7 @@
   // ---------- Bereiche ----------
   const noonMs = (iso) => Date.parse(iso + "T12:00:00");
   const inDays = (iso) => Math.round((noonMs(iso) - noonMs(todayBerlin())) / 86400000);
+  const countdownText = (n) => n === 0 ? "Heute ist Stammtisch 🍺" : n === 1 ? "Morgen ist Stammtisch" : n >= 2 && n <= 7 ? `Noch ${n}× schlafen` : null;
   const whenText = (n) => n < 0 ? "vorbei" : n === 0 ? "heute" : n === 1 ? "morgen" : `in ${n} Tagen`;
 
   let whoOpen = false; // Teilnehmer-Fenster in der Hauptkarte (bleibt beim Neuzeichnen offen)
@@ -54,6 +55,7 @@
       h("div", { class: "badges" },
         h("span", { class: "when" }, whenText(inDays(m.date))),
         d.my_absent ? h("span", { class: "state" }, "Du bist entschuldigt") : null),
+      countdownText(inDays(m.date)) ? h("p", { class: "countdown" }, countdownText(inDays(m.date))) : null,
       h("p", { class: "date wx-pad" }, day.toLocaleDateString("de-DE", { weekday: "long" }) + ",",
         h("small", {}, day.toLocaleDateString("de-DE", sameYear ? { day: "numeric", month: "long" } : { day: "numeric", month: "long", year: "numeric" }))),
       h("p", { class: "wx-pad" }, "Vorsitz: ", h("strong", {}, m.chair ? (m.chair === d.me.name ? "ich" : m.chair) : "noch offen")),
@@ -62,15 +64,63 @@
             ratingChip(d, loc.name, m.date <= todayBerlin()),
             h("div", { class: "locLinks" },
               routes.map(([label, href]) => h("a", { class: "btn hbtn", href, title: `Route zur Location in ${label} starten`, target: "_blank", rel: "noopener noreferrer" }, "📍 " + label)),
-              web && h("a", { class: "btn hbtn", href: web, title: "Website der Location öffnen", target: "_blank", rel: "noopener noreferrer" }, "🌐 Website"))]
-        : h("p", { class: "muted" }, "Location noch offen"),
+              web && h("a", { class: "btn hbtn", href: web, title: "Website der Location öffnen", target: "_blank", rel: "noopener noreferrer" }, "🌐 Website"),
+              calendarBtn(m, loc, addr))]
+        : [h("p", { class: "muted" }, "Location noch offen"), h("div", { class: "locLinks" }, calendarBtn(m, null, ""))],
       h("p", { class: "muted small" }, locked ? "Die Anmeldefrist ist abgelaufen. Bitte beim Admin melden." : m.deadline_passed ? "Die Anmeldefrist ist abgelaufen." : "Abmelden oder Gäste anmelden bis 19 Uhr am Stammtischtag."),
       nextLine,
-      wx && wx.btn, wx && wx.detail,
+      wx && wx.tip, wx && wx.btn, wx && wx.detail,
       ...actions,
       whoOpen ? whoPanel(d) : null);
     if (wx) wx.attach(hero);
     return hero;
+  }
+
+  // Kalender-Datei (.ics) für den nächsten Stammtisch. Beginn 19 Uhr deutscher Zeit (feste Annahme, in der Datenbank steht keine Uhrzeit), Dauer 4 Stunden.
+  function calendarBtn(m, loc, addr) {
+    const ymd = m.date.replace(/-/g, "");
+    const esc = (t) => String(t).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+    const lines = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Griassgottbeinand//Stammtisch//DE", "CALSCALE:GREGORIAN",
+      "BEGIN:VTIMEZONE", "TZID:Europe/Berlin",
+      "BEGIN:DAYLIGHT", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "TZNAME:CEST", "DTSTART:19700329T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU", "END:DAYLIGHT",
+      "BEGIN:STANDARD", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100", "TZNAME:CET", "DTSTART:19701025T030000", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "END:STANDARD",
+      "END:VTIMEZONE",
+      "BEGIN:VEVENT", `UID:stammtisch-${ymd}@griassgottbeinand`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
+      `DTSTART;TZID=Europe/Berlin:${ymd}T190000`, `DTEND;TZID=Europe/Berlin:${ymd}T230000`,
+      `SUMMARY:${esc("Stammtisch" + (loc ? " – " + loc.name : ""))}`,
+      loc ? `LOCATION:${esc([loc.name, addr].filter(Boolean).join(", "))}` : null,
+      m.chair ? `DESCRIPTION:${esc("Vorsitz: " + m.chair)}` : null,
+      "END:VEVENT", "END:VCALENDAR"].filter(Boolean);
+    return h("a", { class: "btn hbtn", href: "data:text/calendar;charset=utf-8," + encodeURIComponent(lines.join("\r\n")), download: `stammtisch-${m.date}.ics`,
+      title: "Termin in den Kalender übernehmen (19 bis 23 Uhr)" }, "📅 Kalender");
+  }
+
+  // Geburtstags-Banner: in den nächsten 14 Tagen, am Tag selbst mit Konfetti (einmal pro Gerät und Tag).
+  function birthdayBanner(d) {
+    const b = d.birthday;
+    if (!b) return null;
+    const n = inDays(b.date);
+    if (n < 0 || n > 14) return null;
+    const me = b.name === d.me.name;
+    const text = n === 0 ? (me ? `Alles Gute zum Geburtstag, ${b.name}! 🎂` : `${b.name} hat heute Geburtstag 🎂`)
+      : n === 1 ? `${me ? "Du hast" : b.name + " hat"} morgen Geburtstag 🎈`
+      : `${me ? "Du hast" : b.name + " hat"} ${dateDay(b.date)} Geburtstag 🎈`;
+    const key = "bday-" + todayBerlin();
+    if (n === 0 && !localStorage.getItem(key)) {
+      try { localStorage.setItem(key, "1"); } catch (e) { /* egal */ }
+      setTimeout(confetti, 300);
+    }
+    return h("section", { class: "bday" + (n === 0 ? " today" : ""), role: "status" },
+      h("strong", {}, text), h("small", {}, `wird ${b.turns}`));
+  }
+  function confetti() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const box = h("div", { class: "confetti", "aria-hidden": "true" });
+    const colors = ["#f2c14e", "#1f5c4a", "#e4572e", "#4a90d9", "#c05299"];
+    for (let i = 0; i < 40; i++) box.append(h("i", { style: `left:${Math.random() * 100}%;background:${colors[i % colors.length]};animation-delay:${Math.random() * .8}s;animation-duration:${2 + Math.random() * 1.5}s;transform:rotate(${Math.random() * 360}deg)` }));
+    document.body.append(box);
+    setTimeout(() => box.remove(), 4500);
   }
 
   // Unsere Bewertung der Location (aus der Übersicht), nur wenn es schon eine gibt. Antippen öffnet das Bewertungsformular
@@ -97,9 +147,13 @@
     if (left < 0 || left > window.Weather.MAX_DAYS) return null;
     const btn = h("button", { type: "button", class: "wx", hidden: true, "aria-expanded": String(wxOpen), onclick: () => { wxOpen = !wxOpen; btn.setAttribute("aria-expanded", String(wxOpen)); detail.hidden = !wxOpen; } });
     const detail = h("div", { class: "wx-detail", hidden: true });
+    const tip = h("p", { class: "wx-tip", hidden: true });
     let hero = null;
     const update = (ev, at) => {
       if (!ev) return;
+      const wet = ["shower", "rain", "storm", "snow"].includes(ev.kind) || ev.rainMax >= 50;
+      const tipText = ev.kind === "storm" ? "⛈️ Gewitter möglich, gut planen" : ev.kind === "snow" ? "🌨️ Schnee, warm anziehen und Zeit einplanen" : wet ? "☔ Schirm mitnehmen" : ev.temp <= 5 ? "🧥 Warm anziehen" : "";
+      tip.textContent = tipText; tip.hidden = !tipText;
       const stand = new Date(at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
       btn.replaceChildren(h("span", { class: "wx-ico", "aria-hidden": "true" }, window.Weather.ICON[ev.kind]), h("strong", {}, `${ev.temp}°`), h("small", {}, ev.text));
       btn.setAttribute("aria-label", `Wetter am Stammtischabend: ${ev.temp} Grad, ${ev.text}. Details ${wxOpen ? "ausblenden" : "anzeigen"}`);
@@ -111,7 +165,7 @@
       if (hero) hero.classList.add("has-wx");
     };
     window.Weather.load(loc.lat, loc.lon, m.date, update);
-    return { btn, detail, attach: (el) => { hero = el; if (!btn.hidden) el.classList.add("has-wx"); } };
+    return { tip, btn, detail, attach: (el) => { hero = el; if (!btn.hidden) el.classList.add("has-wx"); } };
   }
 
   // Wetter beim Ausflug: kleine Kachel im gelben Ausflugs-Banner (wie beim Stammtisch in der Hauptkarte), Antippen klappt
@@ -802,7 +856,7 @@
     const today = new Date(todayBerlin() + "T12:00:00").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
     // Nur der geöffnete Tab wird gebaut (der Statistik-Tab lädt Daten).
     const pages = {
-      start: () => [window.Trip.active(todayBerlin()) ? tripBanner(d.me.name) : null, heroCard(d), birthdayCard(d), moreCard(d), tilesBlock(d, goTab)],
+      start: () => [window.Trip.active(todayBerlin()) ? tripBanner(d.me.name) : null, birthdayBanner(d), heroCard(d), birthdayCard(d), moreCard(d), tilesBlock(d, goTab)],
       trip: () => [window.Trip.page(h, todayBerlin(), () => goTab("start"), d.me.name)],
       satzung: () => [window.Satzung.page(h, "satzung", () => goTab("start"))],
       gebuehren: () => [window.Satzung.page(h, "gebuehren", () => goTab("start"))],
