@@ -93,13 +93,20 @@
       m.chair ? `DESCRIPTION:${esc("Vorsitz: " + m.chair)}` : null,
       "END:VEVENT", "END:VCALENDAR"].filter(Boolean);
     const ics = lines.join("\r\n"), fname = `stammtisch-${m.date}.ics`;
-    // iOS: Das Teilen-Blatt bietet für .ics keinen Kalender an. Stattdessen die Datei als text/calendar öffnen, dann zeigt iOS
-    // die Terminvorschau mit "Hinzufügen". Sonst (Computer, Android) als Datei laden, die sich im Kalender öffnet.
+    // iOS öffnet Blob- und data-Links nicht als Termin. Dort die Edge Function "ics" aufrufen (echte https-Adresse, text/calendar):
+    // iOS zeigt dann die Terminvorschau mit "Hinzufügen". Sonst (Computer, Android) die Datei direkt laden.
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const open = () => {
+      if (ios) {
+        const p = new URLSearchParams({ d: m.date });
+        if (loc) { p.set("loc", loc.name); if (addr) p.set("adr", addr); }
+        if (m.chair) p.set("chair", m.chair);
+        const url = `${window.APP_CONFIG.SUPABASE_URL}/functions/v1/ics?${p}`;
+        if (!window.open(url, "_blank")) location.href = url;
+        return;
+      }
       const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
-      if (ios) { if (!window.open(url, "_blank")) location.href = url; }
-      else { const a = h("a", { href: url, download: fname }); document.body.append(a); a.click(); a.remove(); }
+      const a = h("a", { href: url, download: fname }); document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     };
     return h("button", { type: "button", class: "btn hbtn", title: "Termin in den Kalender übernehmen (19 bis 23 Uhr)", onclick: open }, "📅 Kalender");
