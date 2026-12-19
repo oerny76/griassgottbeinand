@@ -264,10 +264,33 @@
     if (!back || back.hidden) return;
     back.hidden = true; document.body.style.overflow = "";
     updateBadge(); fab.focus();
+    document.dispatchEvent(new Event("deckel-closed")); // die Startseite zeichnet ihren Bierdeggl-Streifen neu
+  }
+  // Startseite: Deckel mit Datum und der Location des Stammtischs anlegen (falls keiner offen ist) und das Blatt öffnen.
+  function start() {
+    if (!fab) return;
+    const st = load();
+    if (!st.open) { st.open = { started: today(), location: (getCtx() || {}).location || "", items: [] }; save(st); }
+    openSheet();
+  }
+  // Stand des offenen Deckels für die Startseite, null wenn keiner offen ist.
+  function status() {
+    const o = load().open;
+    if (!o) return null;
+    const s = root.Deckel.summary(o.items);
+    return { units: openUnits(), total: s.total, noPrice: s.units_no_price };
+  }
+  // Am Stammtischabend (ctx.nudge) pulsiert der Knopf einmal pro Tag und Gerät.
+  function nudge() {
+    if (!fab || !(getCtx() || {}).nudge) return;
+    const k = "stammtisch_deckel_nudge";
+    try { if (localStorage.getItem(k) === today()) return; localStorage.setItem(k, today()); } catch { /* egal */ }
+    fab.classList.add("dk-pulse");
+    fab.addEventListener("animationend", () => fab.classList.remove("dk-pulse"), { once: true });
   }
   function mount(ctxFn) {
     getCtx = ctxFn;
-    if (fab) { fab.hidden = false; updateBadge(); return; }
+    if (fab) { fab.hidden = false; updateBadge(); nudge(); return; }
     const ico = h("span", { class: "dk-ico" }); ico.innerHTML = COASTER_FAB;
     fab = h("button", { type: "button", class: "dk-fab", "aria-haspopup": "dialog", onclick: openSheet }, ico, h("span", { class: "dk-badge", hidden: "" }));
     closeBtn = h("button", { type: "button", class: "link", onclick: closeSheet }, "Schließen");
@@ -278,9 +301,9 @@
         h("div", { class: "dk-head" }, medal, closeBtn), sheetBody));
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
     document.body.append(fab, back);
-    updateBadge();
+    updateBadge(); nudge();
   }
   function hide() { if (fab) { closeSheet(); fab.hidden = true; } }
 
-  root.Deckel = Object.assign(root.Deckel || {}, { render, mount, hide });
+  root.Deckel = Object.assign(root.Deckel || {}, { render, mount, hide, start, status });
 })(typeof window !== "undefined" ? window : globalThis);

@@ -444,3 +444,12 @@ mark { background: color-mix(in srgb, var(--brand) 30%, transparent); color: inh
 .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 60; }
 .confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: confetti-fall linear forwards; }
 @keyframes confetti-fall { to { top: 105%; transform: translateX(40px) rotate(720deg); opacity: .8; } }
+
+/* Bierdeggl am Stammtischabend: Streifen in der Hauptkarte, Knopf pulsiert einmal */
+.hero .dk-strip { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, .16); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.hero .dk-strip p { margin: 0; font-weight: 600; flex: 1 1 200px; }
+.hero .dk-strip .hbtn { flex: 0 0 auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .dk-fab.dk-pulse { animation: dk-pulse .8s ease-out 3; }
+  @keyframes dk-pulse { 0% { box-shadow: 0 4px 14px rgba(0, 0, 0, .28), 0 0 0 0 rgba(242, 193, 78, .8); } 100% { box-shadow: 0 4px 14px rgba(0, 0, 0, .28), 0 0 0 22px rgba(242, 193, 78, 0); } }
+}

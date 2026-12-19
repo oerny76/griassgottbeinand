@@ -66,6 +66,7 @@
               routes.map(([label, href]) => h("a", { class: "btn hbtn", href, title: `Route zur Location in ${label} starten`, target: "_blank", rel: "noopener noreferrer" }, "📍 " + label)),
               web && h("a", { class: "btn hbtn", href: web, title: "Website der Location öffnen", target: "_blank", rel: "noopener noreferrer" }, "🌐 Website"))]
         : h("p", { class: "muted" }, "Location noch offen"),
+      deckelStrip(d),
       h("p", { class: "muted small" }, locked ? "Die Anmeldefrist ist abgelaufen. Bitte beim Admin melden." : m.deadline_passed ? "Die Anmeldefrist ist abgelaufen." : "Abmelden oder Gäste anmelden bis 19 Uhr am Stammtischtag."),
       nextLine,
       wx && wx.tip, wx && wx.btn, wx && wx.detail,
@@ -73,6 +74,22 @@
       whoOpen ? whoPanel(d) : null);
     if (wx) wx.attach(hero);
     return hero;
+  }
+
+  // Bierdeggl am Stammtischabend: ab 17 Uhr am Tag des Stammtischs, nicht für Entschuldigte.
+  const berlinHour = () => Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hourCycle: "h23" }));
+  const deckelEvening = (d) => !!d.meeting && d.meeting.date === todayBerlin() && berlinHour() >= 17 && !d.my_absent;
+  function deckelStrip(d) {
+    if (!deckelEvening(d) || !window.Deckel || !window.Deckel.status) return null;
+    const st = window.Deckel.status(), loc = d.meeting.location;
+    if (st) {
+      return h("div", { class: "dk-strip" },
+        h("p", {}, `🍺 Dein Bierdeggl: ${st.units} Posten${st.total > 0 ? ` · ${euro.format(st.total)}${st.noPrice ? " +" : ""}` : ""}`),
+        h("button", { type: "button", class: "btn hbtn main", onclick: () => window.Deckel.start() }, "Weiter"));
+    }
+    return h("div", { class: "dk-strip" },
+      h("p", {}, "🍺 Bierdeggl für heute" + (loc ? ` bei ${loc.name}` : "") + " starten?"),
+      h("button", { type: "button", class: "btn hbtn main", onclick: () => window.Deckel.start() }, "Bierdeggl starten"));
   }
 
   // Geburtstags-Banner: in den nächsten 14 Tagen, am Tag selbst mit Konfetti (einmal pro Gerät und Tag).
@@ -856,7 +873,7 @@
       footer());
     $app.classList.add("tabs");
     $app.replaceChildren(root, tabBar(admin));
-    window.Deckel.mount(() => ({ location: d.meeting && d.meeting.date === todayBerlin() && d.meeting.location ? d.meeting.location.name : "", meetingDate: d.meeting && d.meeting.date === todayBerlin() ? d.meeting.date : null }));
+    window.Deckel.mount(() => ({ location: d.meeting && d.meeting.date === todayBerlin() && d.meeting.location ? d.meeting.location.name : "", meetingDate: d.meeting && d.meeting.date === todayBerlin() ? d.meeting.date : null, nudge: deckelEvening(d) && !window.Deckel.status() }));
   }
 
   // Für die Home-Bildschirm-App (iPhone): eigener Speicher, deshalb Link oder Code hier einfügen.
@@ -896,6 +913,7 @@
     } finally { loading = false; }
   }
 
+  document.addEventListener("deckel-closed", () => { if (tab === "start" && last) render(last.own); });
   hooks.reload = () => load();
   hooks.noToken = showNoToken;
 
