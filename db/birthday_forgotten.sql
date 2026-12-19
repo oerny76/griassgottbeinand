@@ -55,6 +55,7 @@ end $function$;
 revoke all on function public.app_report_birthday(text, text[]) from public;
 grant execute on function public.app_report_birthday(text, text[]) to anon, authenticated;
 
+-- Dashboard: Schlüssel "birthday_after": nächster Geburtstag strikt nach heute (für die Kachel, wenn heute jemand Geburtstag hat).
 -- Dashboard: Schlüssel "bday_report". Nur am Tag nach dem eigenen Geburtstag gefüllt:
 --   { date: Datum des Geburtstags, fee: Betrag, done: schon gemeldet, reported: [Namen, die nicht gratuliert haben] }
 create or replace function public._dashboard_json(me members)
@@ -76,7 +77,14 @@ begin
                             where e.birthday_member_id = me.id and e.category = 'Geburtstag vergessen' and e.entry_date = today and e.source = 'app' and e.cancelled_at is null), '[]'::jsonb))
       into bday;
   end if;
-  return public._dashboard_json_base(me) || jsonb_build_object('bday_report', bday, 'upcoming', coalesce((
+  return public._dashboard_json_base(me) || jsonb_build_object('bday_report', bday,
+    'birthday_after', (select jsonb_build_object('name', b.name, 'date', b.nd, 'turns', extract(year from age(b.nd, b.birth_date))::int)
+        from (select m.name, m.birth_date,
+                case when make_date(extract(year from today)::int, extract(month from m.birth_date)::int, extract(day from m.birth_date)::int) > today
+                     then make_date(extract(year from today)::int, extract(month from m.birth_date)::int, extract(day from m.birth_date)::int)
+                     else make_date(extract(year from today)::int + 1, extract(month from m.birth_date)::int, extract(day from m.birth_date)::int) end as nd
+              from public.members m where m.kind = 'member' and m.birth_date is not null) b order by b.nd, b.name limit 1),
+    'upcoming', coalesce((
     select jsonb_agg(jsonb_build_object(
       'date', u.meeting_date,
       'regular', public._first_friday_of(u.meeting_date),
