@@ -1,5 +1,5 @@
 // Einfacher Service Worker: App-Dateien offline verfügbar, Daten immer frisch vom Server.
-const CACHE = "stammtisch-v94";
+const CACHE = "stammtisch-v95";
 const ASSETS = ["./", "index.html", "styles.css", "app.js", "common.js", "charts.js", "vorsitz.js", "trend.js", "deckel.js", "trip.js", "satzung.js", "motions.js", "weather.js", "admin.js", "paypal.js", "config.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -16,7 +16,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return; // Supabase nie cachen
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: "no-cache" }) // beim Server nachfragen, nicht aus dem HTTP-Cache (GitHub Pages: 10 Minuten)
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy));
