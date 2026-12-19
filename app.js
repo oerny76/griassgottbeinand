@@ -92,6 +92,73 @@
       h("button", { type: "button", class: "btn hbtn main", onclick: () => window.Deckel.start() }, "Bierdeggl starten"));
   }
 
+  // ---------- Startseite: Rückblick, Vorsitz-Reihe, Meilensteine ----------
+  // Rückblick am Tag danach (1 bis 2 Tage nach dem Abend): Anwesende, Gäste und gezählte Biere (nur bei mindestens 5 Zählenden) aus der Statistik,
+  // dazu "Location bewerten". Die Karte bleibt unsichtbar, bis die Statistik da ist und für den Abend Anwesende kennt (so auch nicht bei Ausfall).
+  let recapOpen = false;
+  function recapCard(d) {
+    const r = d.overview && d.overview.recent && d.overview.recent[0];
+    if (!r || (d.meeting && d.meeting.date === todayBerlin())) return null;
+    const ago = -inDays(r.date);
+    if (ago < 1 || ago > 2) return null;
+    const box = h("section", { class: "card mini", hidden: true });
+    getStats().then((st) => {
+      const a = (st.attendance || []).find((x) => x.date === r.date);
+      if (!a) return;
+      const b = st.beer && (st.beer.evenings || []).find((x) => x.date === r.date);
+      const facts = [`${a.present} da`, a.guests ? `${a.guests} ${a.guests === 1 ? "Gast" : "Gäste"}` : null, b ? `${b.beers} Bier gezählt` : null].filter(Boolean).join(" · ");
+      const panel = h("div", { style: "margin-top:10px", hidden: !recapOpen }, r.location ? ratingForm(d, r.location) : null);
+      const rated = r.location && hasRated(d, r.location);
+      box.replaceChildren(...[
+        h("p", { style: "margin:0" }, h("strong", {}, ago === 1 ? "Gestern" : "Vorgestern"), r.location ? ` bei ${r.location}` : "", r.chair ? ` · Vorsitz ${r.chair}` : ""),
+        h("p", { class: "muted", style: "margin:4px 0 0" }, "🍺 " + facts),
+        r.location && !rated ? h("button", { type: "button", class: "btn", style: "margin-top:10px", "aria-expanded": String(recapOpen),
+          onclick: (e) => { recapOpen = !recapOpen; panel.hidden = !recapOpen; e.currentTarget.setAttribute("aria-expanded", String(recapOpen)); } }, "★ Location bewerten") : null,
+        r.location && rated ? h("p", { class: "muted small", style: "margin:8px 0 0" }, "★ Du hast die Location schon bewertet.") : null,
+        r.location && !rated ? panel : null].filter(Boolean));
+      box.hidden = false;
+    }).catch(() => {});
+    return box;
+  }
+
+  // Vorsitz-Reihe: Wer als Nächstes dran wäre (längste Zeit ohne Vorsitz, gleiche Rangliste wie beim Vorschlag). Nur für die ersten drei Plätze.
+  function chairQueueCard(d) {
+    const rank = chairRanking(d);
+    if (!rank || chairTarget(d).chair === d.me.name) return null;
+    const i = rank.findIndex((x) => x.name === d.me.name);
+    if (i < 0 || i > 2) return null;
+    const ago = window.Vorsitz.ago;
+    return h("section", { class: "card mini" },
+      h("p", { style: "margin:0" }, "👑 ", h("strong", {}, i === 0 ? "Du bist als Nächstes im Vorsitz-Turnus dran" : `Du bist Platz ${i + 1} in der Vorsitz-Reihe`)),
+      h("p", { class: "muted small", style: "margin:4px 0 0" }, i === 0
+        ? `Dein letzter Vorsitz: ${ago(rank[0].days)}.${rank[1] ? ` Danach: ${rank[1].name}.` : ""}`
+        : `Als Nächstes: ${rank[0].name} (letzter Vorsitz ${ago(rank[0].days)}).`));
+  }
+
+  // Meilensteine: runde Stammtisch-Nummer (alle 50, aus meeting_no der Datenbank) in der Woche davor und am Tag, und Serie ohne Abwesenheit (aus der Heatmap,
+  // höchstens die letzten 12 Abende). Unsichtbar, bis die Statistik da ist.
+  function milestoneCard(d) {
+    const m = d.meeting, no = m && Number(d.meeting_no);
+    const round = no && no % 50 === 0 && inDays(m.date) >= 0 && inDays(m.date) <= 7;
+    const box = h("section", { class: "card mini", hidden: true });
+    getStats().then((st) => {
+      const g = st.absent_grid, row = g && (g.rows || []).find((x) => x.name === d.me.name);
+      let streak = 0;
+      if (row && row.absent) for (let i = row.absent.length - 1; i >= 0 && row.absent[i] === "0"; i--) streak++;
+      const lines = [];
+      if (round) {
+        const n = inDays(m.date);
+        lines.push(h("p", { style: "margin:0" }, "🎉 ", h("strong", {}, n === 0 ? `Heute ist der ${no}. Stammtisch!` : n === 1 ? `Morgen ist der ${no}. Stammtisch!` : `In ${n} Tagen ist der ${no}. Stammtisch!`)));
+        const key = "milestone-" + m.date;
+        if (n === 0 && !localStorage.getItem(key)) { try { localStorage.setItem(key, "1"); } catch (e) { /* egal */ } setTimeout(confetti, 300); }
+      }
+      if (streak >= 5) lines.push(h("p", { style: round ? "margin:6px 0 0" : "margin:0" }, "🔥 ", h("strong", {}, `${streak} Abende in Folge dabei`), streak >= (g.dates || []).length ? h("span", { class: "muted small" }, " (so weit reicht die Statistik)") : null));
+      if (!lines.length) return;
+      box.replaceChildren(...lines); box.hidden = false;
+    }).catch(() => {});
+    return box;
+  }
+
   // Geburtstags-Banner: in den nächsten 14 Tagen, am Tag selbst mit Konfetti (einmal pro Gerät und Tag).
   function birthdayBanner(d) {
     const b = d.birthday;
@@ -854,7 +921,7 @@
     const today = new Date(todayBerlin() + "T12:00:00").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
     // Nur der geöffnete Tab wird gebaut (der Statistik-Tab lädt Daten).
     const pages = {
-      start: () => [window.Trip.active(todayBerlin()) ? tripBanner(d.me.name) : null, birthdayBanner(d), heroCard(d), birthdayCard(d), moreCard(d), tilesBlock(d, goTab)],
+      start: () => [window.Trip.active(todayBerlin()) ? tripBanner(d.me.name) : null, birthdayBanner(d), heroCard(d), birthdayCard(d), recapCard(d), chairQueueCard(d), milestoneCard(d), moreCard(d), tilesBlock(d, goTab)],
       trip: () => [window.Trip.page(h, todayBerlin(), () => goTab("start"), d.me.name)],
       satzung: () => [window.Satzung.page(h, "satzung", () => goTab("start"))],
       gebuehren: () => [window.Satzung.page(h, "gebuehren", () => goTab("start"))],

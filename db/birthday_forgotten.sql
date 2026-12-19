@@ -65,9 +65,10 @@ stable
 security definer
 set search_path to 'public'
 as $function$
-declare n_members int; today date := public._today(); bday jsonb;
+declare n_members int; today date := public._today(); bday jsonb; base jsonb;
 begin
   select count(*) into n_members from public.members where kind = 'member';
+  base := public._dashboard_json_base(me);
   if me.birth_date is not null and to_char(me.birth_date, 'MM-DD') = to_char(today - 1, 'MM-DD') then
     select jsonb_build_object(
       'date', today - 1,
@@ -77,7 +78,10 @@ begin
                             where e.birthday_member_id = me.id and e.category = 'Geburtstag vergessen' and e.entry_date = today and e.source = 'app' and e.cancelled_at is null), '[]'::jsonb))
       into bday;
   end if;
-  return public._dashboard_json_base(me) || jsonb_build_object('bday_report', bday,
+  return base || jsonb_build_object('bday_report', bday,
+    -- Laufende Nummer des angezeigten Stammtischs (ohne Ausfälle), für runde Jubiläen auf der Startseite
+    'meeting_no', case when base->'meeting'->>'date' is not null then (select count(*) from public.meetings mt
+        where coalesce(mt.note, '') not ilike 'AUSFALL%' and mt.meeting_date <= (base->'meeting'->>'date')::date) end,
     'birthday_after', (select jsonb_build_object('name', b.name, 'date', b.nd, 'turns', extract(year from age(b.nd, b.birth_date))::int)
         from (select m.name, m.birth_date,
                 case when make_date(extract(year from today)::int, extract(month from m.birth_date)::int, extract(day from m.birth_date)::int) > today
