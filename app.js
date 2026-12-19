@@ -64,9 +64,8 @@
             ratingChip(d, loc.name, m.date <= todayBerlin()),
             h("div", { class: "locLinks" },
               routes.map(([label, href]) => h("a", { class: "btn hbtn", href, title: `Route zur Location in ${label} starten`, target: "_blank", rel: "noopener noreferrer" }, "📍 " + label)),
-              web && h("a", { class: "btn hbtn", href: web, title: "Website der Location öffnen", target: "_blank", rel: "noopener noreferrer" }, "🌐 Website"),
-              calendarBtn(m, loc, addr))]
-        : [h("p", { class: "muted" }, "Location noch offen"), h("div", { class: "locLinks" }, calendarBtn(m, null, ""))],
+              web && h("a", { class: "btn hbtn", href: web, title: "Website der Location öffnen", target: "_blank", rel: "noopener noreferrer" }, "🌐 Website"))]
+        : h("p", { class: "muted" }, "Location noch offen"),
       h("p", { class: "muted small" }, locked ? "Die Anmeldefrist ist abgelaufen. Bitte beim Admin melden." : m.deadline_passed ? "Die Anmeldefrist ist abgelaufen." : "Abmelden oder Gäste anmelden bis 19 Uhr am Stammtischtag."),
       nextLine,
       wx && wx.tip, wx && wx.btn, wx && wx.detail,
@@ -74,35 +73,6 @@
       whoOpen ? whoPanel(d) : null);
     if (wx) wx.attach(hero);
     return hero;
-  }
-
-  // Kalender-Datei (.ics) für den nächsten Stammtisch. Beginn 19 Uhr deutscher Zeit (feste Annahme, in der Datenbank steht keine Uhrzeit), Dauer 4 Stunden.
-  function calendarBtn(m, loc, addr) {
-    const ymd = m.date.replace(/-/g, "");
-    const esc = (t) => String(t).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
-    const lines = [
-      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Griassgottbeinand//Stammtisch//DE", "CALSCALE:GREGORIAN",
-      "BEGIN:VTIMEZONE", "TZID:Europe/Berlin",
-      "BEGIN:DAYLIGHT", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "TZNAME:CEST", "DTSTART:19700329T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU", "END:DAYLIGHT",
-      "BEGIN:STANDARD", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100", "TZNAME:CET", "DTSTART:19701025T030000", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "END:STANDARD",
-      "END:VTIMEZONE",
-      "BEGIN:VEVENT", `UID:stammtisch-${ymd}@griassgottbeinand`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
-      `DTSTART;TZID=Europe/Berlin:${ymd}T190000`, `DTEND;TZID=Europe/Berlin:${ymd}T230000`,
-      `SUMMARY:${esc("Stammtisch" + (loc ? " – " + loc.name : ""))}`,
-      loc ? `LOCATION:${esc([loc.name, addr].filter(Boolean).join(", "))}` : null,
-      m.chair ? `DESCRIPTION:${esc("Vorsitz: " + m.chair)}` : null,
-      "END:VEVENT", "END:VCALENDAR"].filter(Boolean);
-    const ics = lines.join("\r\n"), fname = `stammtisch-${m.date}.ics`;
-    // iOS: Das Teilen-Blatt bietet für .ics keinen Kalender an. Stattdessen die Datei als text/calendar öffnen, dann zeigt iOS
-    // die Terminvorschau mit "Hinzufügen". Sonst (Computer, Android) als Datei laden, die sich im Kalender öffnet.
-    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    const open = () => {
-      const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
-      if (ios) { if (!window.open(url, "_blank")) location.href = url; }
-      else { const a = h("a", { href: url, download: fname }); document.body.append(a); a.click(); a.remove(); }
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    };
-    return h("button", { type: "button", class: "btn hbtn", title: "Termin in den Kalender übernehmen (19 bis 23 Uhr)", onclick: open }, "📅 Kalender");
   }
 
   // Geburtstags-Banner: in den nächsten 14 Tagen, am Tag selbst mit Konfetti (einmal pro Gerät und Tag).
