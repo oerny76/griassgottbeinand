@@ -458,8 +458,6 @@
   }
   function accountCard(d) {
     const o = d.my_open;
-    // Hat heute jemand Geburtstag, zeigt die Kachel den nächsten danach (das Geburtstagskind steht schon im Banner).
-    const b = d.birthday && d.birthday.date === todayBerlin() ? d.birthday_after || null : d.birthday;
     const pay = safeUrl(o.paypal_url, ["paypal.me", "www.paypal.me"]);
     // Mitglieder, für die ich per Hinterlegung (members.payer_id) zahle: eigener Knopf, solange bei ihnen etwas offen ist.
     const covered = (d.covered_open || []).map((c) => {
@@ -703,6 +701,8 @@
   // Kacheln aus den vorhandenen Daten. Nichts davon ist neu berechnet oder geschätzt.
   function tilesBlock(d, goTab) {
     const o = d.my_open, t = d.budget, a = d.absences_year;
+    // Hat heute jemand Geburtstag, zeigt die Kachel den nächsten danach (das Geburtstagskind steht schon im Banner).
+    const b = d.birthday && d.birthday.date === todayBerlin() ? d.birthday_after || null : d.birthday;
     const pay = safeUrl(o.paypal_url, ["paypal.me", "www.paypal.me"]);
     const owes = o.items.length > 0;
     const covered = (d.covered_open || []).map((c) => ({ c, url: safeUrl(c.paypal_url, ["paypal.me", "www.paypal.me"]) }));
