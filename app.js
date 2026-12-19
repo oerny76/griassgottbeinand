@@ -93,16 +93,13 @@
       m.chair ? `DESCRIPTION:${esc("Vorsitz: " + m.chair)}` : null,
       "END:VEVENT", "END:VCALENDAR"].filter(Boolean);
     const ics = lines.join("\r\n"), fname = `stammtisch-${m.date}.ics`;
-    // iOS blockiert data:-URLs. Zuerst das Teilen-Menü (dort steht "Kalender"), sonst Blob-Link.
-    const open = async () => {
-      const file = new File([ics], fname, { type: "text/calendar" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: "Stammtisch" }); return; }
-        catch (e) { if (e && e.name === "AbortError") return; }
-      }
+    // iOS: Das Teilen-Blatt bietet für .ics keinen Kalender an. Stattdessen die Datei als text/calendar öffnen, dann zeigt iOS
+    // die Terminvorschau mit "Hinzufügen". Sonst (Computer, Android) als Datei laden, die sich im Kalender öffnet.
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const open = () => {
       const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
-      const a = h("a", { href: url, download: fname });
-      document.body.append(a); a.click(); a.remove();
+      if (ios) { if (!window.open(url, "_blank")) location.href = url; }
+      else { const a = h("a", { href: url, download: fname }); document.body.append(a); a.click(); a.remove(); }
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     };
     return h("button", { type: "button", class: "btn hbtn", title: "Termin in den Kalender übernehmen (19 bis 23 Uhr)", onclick: open }, "📅 Kalender");
