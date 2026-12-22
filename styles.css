@@ -468,3 +468,12 @@ mark { background: color-mix(in srgb, var(--brand) 30%, transparent); color: inh
 .quote-form { margin-top: 10px; }
 .quote-form textarea, .quote-form select, .quote-form input { width: 100%; }
 .quote-form[hidden], .quote-form input[hidden] { display: none; }
+
+/* Stammtisch-Landkarte */
+.map { position: relative; height: 340px; overflow: hidden; border-radius: 14px; background: #e8e4da; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.map img { position: absolute; left: 0; top: 0; width: 256px; height: 256px; max-width: none; }
+.map-pin { position: absolute; z-index: 1; width: 18px; height: 18px; min-height: 0; margin: -9px 0 0 -9px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: #1f5c4a; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+.map-pin.often { background: #e4572e; }
+.map-zoom { position: absolute; z-index: 2; top: 8px; right: 8px; display: grid; gap: 6px; }
+.map-zoom button { width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 12px; font-size: 1.3rem; background: #fff; color: #222; border: 0; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.map a.map-credit { position: absolute; z-index: 2; right: 0; bottom: 0; padding: 2px 6px; font-size: .7rem; background: rgba(255, 255, 255, .85); color: #222; }

@@ -378,6 +378,7 @@
     sync();
     return h("div", { class: "stack" },
       h("div", {}, h("label", { for: "loc" }, cur ? `Andere Location für den nächsten Termin (aktuell: ${cur.name})` : tgt.scope === "next" && tgt.date ? `Location für den nächsten Stammtisch am ${dateShort(tgt.date)}` : "Location für den nächsten Termin"), search.el),
+      window.Places.chips(d, loc),
       hint, addr,
       h("button", {
         class: "primary full",
@@ -924,14 +925,14 @@
     const today = new Date(todayBerlin() + "T12:00:00").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
     // Nur der geöffnete Tab wird gebaut (der Statistik-Tab lädt Daten).
     const pages = {
-      start: () => [window.Trip.active(todayBerlin()) ? tripBanner(d.me.name) : null, birthdayBanner(d), heroCard(d), window.Quotes.home(d), birthdayCard(d), recapCard(d), chairQueueCard(d), milestoneCard(d), moreCard(d), tilesBlock(d, goTab)],
+      start: () => [window.Trip.active(todayBerlin()) ? tripBanner(d.me.name) : null, birthdayBanner(d), heroCard(d), window.Quotes.home(d), birthdayCard(d), recapCard(d), chairQueueCard(d), milestoneCard(d), window.Places.wishCard(d), moreCard(d), tilesBlock(d, goTab)],
       trip: () => [window.Trip.page(h, todayBerlin(), () => goTab("start"), d.me.name)],
       satzung: () => [window.Satzung.page(h, "satzung", () => goTab("start"))],
       gebuehren: () => [window.Satzung.page(h, "gebuehren", () => goTab("start"))],
       stat: () => [statsPage(d)],
       abstimmung: () => [window.Motions.render(d.me)],
       konto: () => [accountCard(d), openCard(d), pushCard()],
-      chronik: () => [recentCard(d), absencesCard(d), chairsCard(d), locationsCard(d), window.Quotes.book(d)],
+      chronik: () => [recentCard(d), absencesCard(d), chairsCard(d), locationsCard(d), window.Places.mapCard(d), window.Quotes.book(d)],
       admin: () => [window.AdminView.render(own)],
     };
     const root = h("div", {},
@@ -970,7 +971,8 @@
     if (loading) return;
     loading = true;
     try {
-      const [own, overview, ratings, motions, quotes] = await Promise.all([rpc("app_dashboard"), rpc("app_overview").catch(() => null), rpc("app_my_ratings").catch(() => []), rpc("app_motion_counts").catch(() => ({ open: 0, mine: 0 })), rpc("app_quotes").catch(() => null)]);
+      const [own, overview, ratings, motions, quotes, places] = await Promise.all([rpc("app_dashboard"), rpc("app_overview").catch(() => null), rpc("app_my_ratings").catch(() => []), rpc("app_motion_counts").catch(() => ({ open: 0, mine: 0 })), rpc("app_quotes").catch(() => null), rpc("app_places").catch(() => null)]);
+      own.places = places;
       own.quotes = quotes;
       own.overview = overview;
       own.motions = motions;
