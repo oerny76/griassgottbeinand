@@ -104,8 +104,10 @@ begin
   perform net.http_post(
     url := 'https://iyaxsxxkyxjxkffqtnmn.supabase.co/functions/v1/geocode',
     headers := jsonb_build_object('Content-Type', 'application/json'),
-    body := jsonb_build_object('secret', cfg.hook_secret, 'location_id', lid));
+    body := jsonb_build_object('secret', cfg.hook_secret, 'location_id', lid),
+    timeout_milliseconds := 30000);
 end $function$;
 revoke all on function public._geocode_backfill() from public, anon, authenticated;
 select cron.unschedule('geocode_backfill') where exists (select 1 from cron.job where jobname = 'geocode_backfill');
-select cron.schedule('geocode_backfill', '* * * * *', 'select public._geocode_backfill()');
+-- Zeitplan bewusst nicht aktiv: Aus Supabase heraus lehnen die Suchdienste derzeit ab (Stand 22.12.2026). Zum Starten:
+-- select cron.schedule('geocode_backfill', '* * * * *', 'select public._geocode_backfill()');
