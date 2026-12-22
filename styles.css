@@ -457,3 +457,14 @@ mark { background: color-mix(in srgb, var(--brand) 30%, transparent); color: inh
 /* Kleine Hinweiskarten auf der Startseite (Rückblick, Vorsitz-Reihe, Meilensteine) */
 .card.mini { padding: 14px 16px; }
 .card.mini[hidden] { display: none; }
+
+/* Zitatebuch */
+.quote { padding: 10px 0; border-top: 1px solid rgba(128, 128, 128, .2); }
+.quote p { margin: 0; }
+.quote-text { font-weight: 600; overflow-wrap: anywhere; }
+.quote-actions { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.laugh { min-height: 40px; padding: 4px 12px; border-radius: 999px; }
+.laugh[aria-pressed="true"] { background: var(--accent); color: #2a2200; }
+.quote-form { margin-top: 10px; }
+.quote-form textarea, .quote-form select, .quote-form input { width: 100%; }
+.quote-form[hidden], .quote-form input[hidden] { display: none; }

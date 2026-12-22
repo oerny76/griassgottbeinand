@@ -67,6 +67,7 @@
               web && h("a", { class: "btn hbtn", href: web, title: "Website der Location öffnen", target: "_blank", rel: "noopener noreferrer" }, "🌐 Website"))]
         : h("p", { class: "muted" }, "Location noch offen"),
       deckelStrip(d),
+      window.Quotes.button(d),
       h("p", { class: "muted small" }, locked ? "Die Anmeldefrist ist abgelaufen. Bitte beim Admin melden." : m.deadline_passed ? "Die Anmeldefrist ist abgelaufen." : "Abmelden oder Gäste anmelden bis 19 Uhr am Stammtischtag."),
       nextLine,
       wx && wx.tip, wx && wx.btn, wx && wx.detail,
@@ -479,7 +480,7 @@
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
       if (sub && Notification.permission === "granted") {
-        return say(h("p", { class: "muted small", style: "margin:0 0 10px" }, "Aktiv auf diesem Gerät: Vorsitz, Location, Abmeldungen, Gäste (auch deren Rücknahme) und montags offene Posten."),
+        return say(h("p", { class: "muted small", style: "margin:0 0 10px" }, "Aktiv auf diesem Gerät: Vorsitz, Location, Abmeldungen, Gäste (auch deren Rücknahme), montags offene Posten und freitags der Spruch der Woche."),
           h("button", { class: "full", onclick: (e) => off(e.currentTarget, sub) }, "Benachrichtigungen ausschalten"));
       }
       if (Notification.permission === "denied") return say(h("p", { class: "muted small", style: "margin:0" }, "Benachrichtigungen sind für diese App blockiert. Bitte in den Geräte- oder Browser-Einstellungen wieder erlauben."));
@@ -921,14 +922,14 @@
     const today = new Date(todayBerlin() + "T12:00:00").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
     // Nur der geöffnete Tab wird gebaut (der Statistik-Tab lädt Daten).
     const pages = {
-      start: () => [window.Trip.active(todayBerlin()) ? tripBanner(d.me.name) : null, birthdayBanner(d), heroCard(d), birthdayCard(d), recapCard(d), chairQueueCard(d), milestoneCard(d), moreCard(d), tilesBlock(d, goTab)],
+      start: () => [window.Trip.active(todayBerlin()) ? tripBanner(d.me.name) : null, birthdayBanner(d), heroCard(d), window.Quotes.home(d), birthdayCard(d), recapCard(d), chairQueueCard(d), milestoneCard(d), moreCard(d), tilesBlock(d, goTab)],
       trip: () => [window.Trip.page(h, todayBerlin(), () => goTab("start"), d.me.name)],
       satzung: () => [window.Satzung.page(h, "satzung", () => goTab("start"))],
       gebuehren: () => [window.Satzung.page(h, "gebuehren", () => goTab("start"))],
       stat: () => [statsPage(d)],
       abstimmung: () => [window.Motions.render(d.me)],
       konto: () => [accountCard(d), openCard(d), pushCard()],
-      chronik: () => [recentCard(d), absencesCard(d), chairsCard(d), locationsCard(d)],
+      chronik: () => [recentCard(d), absencesCard(d), chairsCard(d), locationsCard(d), window.Quotes.book(d)],
       admin: () => [window.AdminView.render(own)],
     };
     const root = h("div", {},
@@ -967,7 +968,8 @@
     if (loading) return;
     loading = true;
     try {
-      const [own, overview, ratings, motions] = await Promise.all([rpc("app_dashboard"), rpc("app_overview").catch(() => null), rpc("app_my_ratings").catch(() => []), rpc("app_motion_counts").catch(() => ({ open: 0, mine: 0 }))]);
+      const [own, overview, ratings, motions, quotes] = await Promise.all([rpc("app_dashboard"), rpc("app_overview").catch(() => null), rpc("app_my_ratings").catch(() => []), rpc("app_motion_counts").catch(() => ({ open: 0, mine: 0 })), rpc("app_quotes").catch(() => null)]);
+      own.quotes = quotes;
       own.overview = overview;
       own.motions = motions;
       own.my_ratings = ratings;
