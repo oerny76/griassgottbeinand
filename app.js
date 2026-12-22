@@ -759,7 +759,6 @@
     const owes = o.items.length > 0;
     const covered = (d.covered_open || []).map((c) => ({ c, url: safeUrl(c.paypal_url, ["paypal.me", "www.paypal.me"]) }));
     const wide = owes || covered.length > 0;
-    const absSum = a.list.reduce((x, y) => x + Number(y.count), 0);
     const coveredBlocks = covered.map(({ c, url }) => h("div", { style: "margin-top:12px" },
       h("p", { class: "label" }, `Offen bei ${c.name}`),
       h("p", { class: "num" }, euro.format(c.total)),
@@ -774,7 +773,7 @@
           ...coveredBlocks,
           h("button", { class: "link", onclick: () => goTab("konto") }, "Posten ansehen"))
       : h("div", { class: "tile" }, h("p", { class: "label" }, "Dein Konto"), h("p", { class: "num text zero" }, "Alles bezahlt ✓"));
-    // Immer volle Zeilen: Die kleinen Kacheln füllen das Raster, eine einzelne Kachel wird breit. Die Abwesenheiten-Kachel ist immer breit.
+    // Immer volle Zeilen: Die kleinen Kacheln füllen das Raster, eine einzelne Kachel wird breit. Die Anwesenheits-Kachel ist immer breit.
     const mine = d.motions ? d.motions.mine : 0;
     const small = [
       h("div", { class: "tile" },
@@ -798,7 +797,7 @@
       else lone = el;
     }
     if (lone) lone.classList.add("wide");
-    return h("div", { class: "tiles" }, konto, ...small, absencesTile(a, absSum));
+    return h("div", { class: "tiles" }, konto, ...small, attendanceTile(a));
   }
 
   // Stilisierter Pfeil: schräg hoch (mehr), waagerecht (ähnlich), schräg runter (weniger). Neutrale Farbe, keine Wertung.
@@ -810,31 +809,34 @@
     return svg;
   }
 
-  // Abwesenheiten: Durchschnitt pro Abend im laufenden Jahr und Vergleich mit den Vorjahren zum gleichen Zeitpunkt (aus der Statistik).
-  // Bis die Statistik da ist steht "…", fällt sie aus, bleibt die Summe aller Mitglieder.
-  function absencesTile(a, absSum) {
+  // Anwesenheit: Durchschnitt pro Abend im laufenden Jahr und Vergleich mit den Vorjahren zum gleichen Zeitpunkt (aus der Statistik).
+  // Anwesende = heutige Mitgliederzahl minus Abwesende. Bis die Statistik da ist steht "…".
+  function attendanceTile(a) {
     const body = h("div", {}, h("p", { class: "num" }, "…"));
-    const fallback = () => body.replaceChildren(h("p", { class: "num" }, String(absSum)), h("p", { class: "label" }, "alle Mitglieder zusammen"));
+    const fallback = () => body.replaceChildren(h("p", { class: "label" }, "Statistik gerade nicht verfügbar."));
     getStats().then((st) => {
       const t = window.Trend.absenceTrend(st);
       if (t.yearAvg == null) return fallback();
+      const present = (absent) => fmt1(Math.max(st.members - absent, 0));
       const parts = [
-        h("p", { class: "num" }, fmt1(t.yearAvg), h("span", { class: "unit" }, " pro Abend")),
-        h("p", { class: "label" }, `Durchschnitt ${t.year}, bisher ${t.yearEvenings} ${t.yearEvenings === 1 ? "Abend" : "Abende"}`)];
+        h("p", { class: "num" }, present(t.yearAvg), h("span", { class: "unit" }, " pro Abend")),
+        h("p", { class: "label" }, `von ${st.members} Mitgliedern, Durchschnitt ${t.year}, bisher ${t.yearEvenings} ${t.yearEvenings === 1 ? "Abend" : "Abende"}`)];
       if (t.same.length) {
-        const head = { mehr: "Mehr als in den Vorjahren", weniger: "Weniger als in den Vorjahren", "ähnlich": "Ähnlich wie in den Vorjahren" }[t.direction];
+        // t.direction vergleicht Abwesenheiten, für die Anwesenheit ist es umgekehrt
+        const dir = { mehr: "weniger", weniger: "mehr", "ähnlich": "ähnlich" }[t.direction];
+        const head = { mehr: "Mehr dabei als in den Vorjahren", weniger: "Weniger dabei als in den Vorjahren", "ähnlich": "Ähnlich wie in den Vorjahren" }[dir];
         parts.push(h("div", { class: "sep trend" },
-          t.direction ? h("span", { class: "bubble", "aria-hidden": "true" }, arrow(t.direction)) : null,
+          dir ? h("span", { class: "bubble", "aria-hidden": "true" }, arrow(dir)) : null,
           h("div", {},
             h("p", {}, h("strong", {}, head || "Vorjahre")),
             h("p", { class: "label" }, `Zum gleichen Zeitpunkt, nach ${t.same[0].meetings} Abenden:`),
-            ...t.same.map((r) => h("p", { class: "label" }, `${r.year}: Ø\u00a0${fmt1(r.avg)} pro Abend`)),
-            t.same.length > 1 ? h("p", { class: "label" }, `Vorjahre zusammen: Ø\u00a0${fmt1(t.prevAvg)} pro Abend`) : null,
-            t.direction === "ähnlich" ? h("p", { class: "label" }, "Kleine Unterschiede sind Zufall.") : null)));
+            ...t.same.map((r) => h("p", { class: "label" }, `${r.year}: Ø\u00a0${present(r.avg)} pro Abend`)),
+            t.same.length > 1 ? h("p", { class: "label" }, `Vorjahre zusammen: Ø\u00a0${present(t.prevAvg)} pro Abend`) : null,
+            dir === "ähnlich" ? h("p", { class: "label" }, "Kleine Unterschiede sind Zufall.") : null)));
       }
       body.replaceChildren(...parts);
     }).catch(fallback);
-    return h("div", { class: "tile wide", "aria-label": `Abwesenheiten ${a.year}` }, h("p", { class: "label" }, `Abwesenheiten ${a.year}`), body);
+    return h("div", { class: "tile wide", "aria-label": `Anwesenheit ${a.year}` }, h("p", { class: "label" }, `Anwesenheit ${a.year}`), body);
   }
 
   function footer() {

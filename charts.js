@@ -81,7 +81,7 @@
       if (i % Math.ceil(data.length / 5) === 0 || i === data.length - 1) svg.append(text(cx, H - 4, fmtDate(x.date, { month: "short", year: "2-digit" }), "muted"));
       const hit = s("rect", { class: "hit", x: cx - band / 2, y: 0, width: band, height: H });
       bindTip(hit, fmtDate(x.date, { weekday: "short", day: "numeric", month: "long", year: "numeric" }),
-        [`${x.present} Mitglieder da`, x.guests ? `${x.guests} ${x.guests === 1 ? "Gast" : "Gäste"}` : "keine Gäste", `${d.members - x.present} fehlten`]);
+        [`${x.present} Mitglieder da`, x.guests ? `${x.guests} ${x.guests === 1 ? "Gast" : "Gäste"}` : "keine Gäste"]);
       svg.append(hit);
     });
     return svg;
@@ -209,13 +209,15 @@
     return svg;
   }
 
-  // ---------- Abwesenheiten pro Jahr, je Abend ----------
-  function absencesYear(d, thisYear) {
-    const rows = d.absences_by_year.filter((r) => r.meetings > 0).map((r) => Object.assign({ avg: r.absences / r.meetings }, r));
+  // ---------- Anwesende pro Jahr, je Abend ----------
+  // Anwesende = heutige Mitgliederzahl minus Abwesende. Für frühere Jahre ist das eine Näherung (andere Mitgliederzahl).
+  const yearRows = (d) => d.absences_by_year.filter((r) => r.meetings > 0).map((r) => Object.assign({ avg: Math.max(d.members - r.absences / r.meetings, 0) }, r));
+  function attendanceYear(d, thisYear) {
+    const rows = yearRows(d);
     const H = 170, pl = 26, pr = 4, pt = 18, pb = 20, iw = W - pl - pr, band = iw / rows.length, bw = Math.min(18, band * 0.7);
-    const ymax = niceMax(Math.max(...rows.map((r) => r.avg)), 2), sy = (v) => pt + (H - pt - pb) * (1 - v / ymax);
-    const svg = s("svg", { class: "ch", viewBox: `0 0 ${W} ${H}`, width: "100%", role: "group", "aria-label": "Abwesenheiten pro Abend und Jahr" });
-    [0, ymax / 2, ymax].forEach((t) => svg.append(s("line", { x1: pl, x2: W - pr, y1: sy(t), y2: sy(t), class: "grid" }), text(pl - 6, sy(t) + 4, num1(t), "muted", "end")));
+    const ymax = d.members, sy = (v) => pt + (H - pt - pb) * (1 - v / ymax);
+    const svg = s("svg", { class: "ch", viewBox: `0 0 ${W} ${H}`, width: "100%", role: "group", "aria-label": "Anwesende pro Abend und Jahr" });
+    [0, Math.round(ymax / 2), ymax].forEach((t) => svg.append(s("line", { x1: pl, x2: W - pr, y1: sy(t), y2: sy(t), class: "grid" }), text(pl - 6, sy(t) + 4, t, "muted", "end")));
     const hi = rows.reduce((a, r, i) => (r.avg > rows[a].avg ? i : a), 0), lo = rows.reduce((a, r, i) => (r.avg < rows[a].avg ? i : a), 0);
     rows.forEach((r, i) => {
       const cx = pl + band * i + band / 2, cur = r.year === thisYear;
@@ -223,21 +225,21 @@
       if (i === hi || i === lo || cur) svg.append(text(cx, sy(r.avg) - 5, num1(r.avg), "ink strong"));
       if (i % 2 === 0 || cur) svg.append(text(cx, H - 4, `'${String(r.year).slice(2)}${cur ? "*" : ""}`, "muted"));
       const hit = s("rect", { class: "hit", x: cx - band / 2, y: 0, width: band, height: H });
-      bindTip(hit, `${r.year}${cur ? " (läuft noch)" : ""}`, [`${num1(r.avg)} Abwesenheiten pro Abend`, `${r.absences} Abwesenheiten bei ${r.meetings} Abenden`]);
+      bindTip(hit, `${r.year}${cur ? " (läuft noch)" : ""}`, [`${num1(r.avg)} Anwesende pro Abend`, `${r.meetings} Abende`]);
       svg.append(hit);
     });
     return svg;
   }
 
-  // ---------- Nur Admin: Wer fehlte bei den letzten Abenden ----------
-  // data: Antwort von app_stats_absent. Ein "×" in der Zelle zeigt das Fehlen auch ohne Farbe.
+  // ---------- Wer war bei den letzten Abenden dabei ----------
+  // data: Antwort von app_stats_absent. Ein "✓" in der Zelle zeigt die Anwesenheit auch ohne Farbe.
   function heatmap(data) {
     const n = data.dates.length;
-    const people = data.rows.map((r) => ({ name: r.name, cells: [...r.absent].map((c) => c === "1") }))
+    const people = data.rows.map((r) => ({ name: r.name, cells: [...r.absent].map((c) => c === "0") })) // true = war dabei
       .map((p) => Object.assign(p, { count: p.cells.filter(Boolean).length }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "de"));
     const pl = 70, pr = 30, top = 32, ch = 22, cell = (W - pl - pr) / n;
-    const svg = s("svg", { class: "ch", viewBox: `0 0 ${W} ${top + people.length * ch + 4}`, width: "100%", role: "group", "aria-label": "Wer fehlte bei den letzten Stammtischen" });
+    const svg = s("svg", { class: "ch", viewBox: `0 0 ${W} ${top + people.length * ch + 4}`, width: "100%", role: "group", "aria-label": "Wer war bei den letzten Stammtischen dabei" });
     // Jahre: jedes zweite Jahr bekommt einen getönten Streifen, dazu die Jahreszahl über den Monaten
     const years = data.dates.map((d) => String(d).slice(0, 4));
     let start = 0, yi = 0;
@@ -252,12 +254,12 @@
     people.forEach((p, r) => {
       const y = top + r * ch;
       svg.append(text(pl - 8, y + ch / 2 + 4, p.name, "ink name", "end"), text(W - 2, y + ch / 2 + 4, `${p.count}×`, "muted strong", "end"));
-      p.cells.forEach((absent, i) => {
+      p.cells.forEach((present, i) => {
         const x = pl + cell * i + 1;
-        svg.append(s("rect", { x, y: y + 1, width: cell - 2, height: ch - 2, rx: 4, style: fill(absent ? "--seq-hi" : "--seq-lo") }));
-        if (absent) svg.append(text(x + (cell - 2) / 2, y + ch / 2 + 4, "×", "onseq strong"));
+        svg.append(s("rect", { x, y: y + 1, width: cell - 2, height: ch - 2, rx: 4, style: fill(present ? "--seq-hi" : "--seq-lo") }));
+        if (present) svg.append(text(x + (cell - 2) / 2, y + ch / 2 + 4, "✓", "onseq strong"));
         const hit = s("rect", { class: "hit", x, y: y + 1, width: cell - 2, height: ch - 2, rx: 4 });
-        bindTip(hit, `${p.name}, ${fmtDate(data.dates[i], { day: "numeric", month: "long", year: "numeric" })}`, [absent ? "fehlte" : "war dabei"]);
+        bindTip(hit, `${p.name}, ${fmtDate(data.dates[i], { day: "numeric", month: "long", year: "numeric" })}`, [present ? "war dabei" : "nicht dabei"]);
         svg.append(hit);
       });
     });
@@ -266,9 +268,9 @@
 
   function heatmapCard(data) {
     const { svg, people } = heatmap(data);
-    return chartCard("Wer fehlt wie oft?", `Die letzten ${data.dates.length} Abende, Tippen auf ein Feld zeigt Name und Datum`,
-      [legend([["fehlte (×)", "--seq-hi"], ["war dabei", "--seq-lo"]]), svg],
-      { headers: ["Mitglied", `Fehlte (von ${data.dates.length})`], rows: people.map((p) => [p.name, p.count]) });
+    return chartCard("Wer war wie oft dabei?", `Die letzten ${data.dates.length} Abende, Tippen auf ein Feld zeigt Name und Datum`,
+      [legend([["dabei (✓)", "--seq-hi"], ["nicht dabei", "--seq-lo"]]), svg],
+      { headers: ["Mitglied", `Dabei (von ${data.dates.length})`], rows: people.map((p) => [p.name, p.count]) });
   }
 
   // ---------- Karten, Legende, Tabellenansicht ----------
@@ -329,9 +331,9 @@
         { headers: ["Jahr", ...CATS.map(([, label]) => label)], rows: d.income.slice().reverse().map((r) => [r.year, ...CATS.map(([k]) => money(r[k]))]) }),
       chairs && chairs.length ? chartCard("Wer ist als Nächstes dran?", "Monate seit dem letzten Vorsitz, ohne den schon bestimmten Vorsitz", chairWait(chairs),
         { headers: ["Mitglied", "Zuletzt", "Vorsitze"], rows: chairs.map((r) => [r.name, r.last ? fmtDate(r.last, { day: "2-digit", month: "2-digit", year: "numeric" }) : "noch nie", r.count]) }) : null,
-      d.absences_by_year && d.absences_by_year.length ? chartCard("Abwesenheiten pro Abend", "Durchschnitt je Stammtisch und Jahr, damit die Jahre vergleichbar sind",
-        [absencesYear(d, thisYear), h("p", { class: "muted small", style: "margin:4px 0 0" }, `* ${thisYear} läuft noch. Vor 2021 sind einige Abwesenheiten keinem Abend zugeordnet, die Jahreswerte zählen sie trotzdem.`)],
-        { headers: ["Jahr", "Abwesenheiten", "Abende", "Ø pro Abend"], rows: d.absences_by_year.filter((r) => r.meetings > 0).slice().reverse().map((r) => [r.year, r.absences, r.meetings, num1(r.absences / r.meetings)]) }) : null);
+      d.absences_by_year && d.absences_by_year.length ? chartCard("Anwesende pro Abend", "Durchschnitt je Stammtisch und Jahr, damit die Jahre vergleichbar sind",
+        [attendanceYear(d, thisYear), h("p", { class: "muted small", style: "margin:4px 0 0" }, `* ${thisYear} läuft noch. Gerechnet mit den heutigen ${d.members} Mitgliedern minus Abwesende, frühere Jahre sind daher nur eine Näherung.`)],
+        { headers: ["Jahr", "Abende", "Ø Anwesende"], rows: yearRows(d).slice().reverse().map((r) => [r.year, r.meetings, num1(r.avg)]) }) : null);
   }
 
   window.Charts = { statsPage, heatmapCard };
