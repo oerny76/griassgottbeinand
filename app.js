@@ -384,8 +384,12 @@
         class: "primary full",
         onclick: (e) => {
           if (!loc.value.trim()) { toast("Bitte die Location eintragen.", true); return; }
-          act(e.currentTarget, () => rpc("app_set_next_location", { p_location: loc.value, p_street: street.value, p_zip: zip.value, p_city: city.value, p_url: url.value }),
-            (r) => `Location eingetragen: ${r.location}.`);
+          act(e.currentTarget, async () => {
+            const isNew = !known.has(loc.value.replace(/\s+/g, " ").trim());
+            const r = await rpc("app_set_next_location", { p_location: loc.value, p_street: street.value, p_zip: zip.value, p_city: city.value, p_url: url.value });
+            if (isNew) window.Places.locate(); // nur bei neuen Locations, läuft nebenher
+            return r;
+          }, (r) => `Location eingetragen: ${r.location}.`);
         },
       }, cur ? "Location ändern" : "Location eintragen"));
   }

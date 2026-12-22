@@ -111,3 +111,31 @@ revoke all on function public._geocode_backfill() from public, anon, authenticat
 select cron.unschedule('geocode_backfill') where exists (select 1 from cron.job where jobname = 'geocode_backfill');
 -- Zeitplan bewusst nicht aktiv: Aus Supabase heraus lehnen die Suchdienste derzeit ab (Stand 22.12.2026). Zum Starten:
 -- select cron.schedule('geocode_backfill', '* * * * *', 'select public._geocode_backfill()');
+
+-- Koordinaten für neu eingetragene Locations: Das Handy des Vorsitzes sucht sie bei Photon (places.js), weil die Suchdienste
+-- Anfragen aus Supabase heraus ablehnen. Gesetzt wird nur, was noch leer ist, und nur für neue Locations (kommender Termin, noch nie besucht).
+create or replace function public.app_geo_todo(p_token text)
+returns jsonb language plpgsql stable security definer set search_path to 'public' as $function$
+declare me public.members := public._auth_member(p_token);
+begin
+  return coalesce((select jsonb_agg(to_jsonb(x)) from (
+    select l.id, l.name, l.street, l.zip, l.city from public.locations l
+    where l.lat is null and l.name <> 'Webstammtisch @home'
+      and exists (select 1 from public.meetings m where m.location_id = l.id and m.meeting_date >= public._today())
+      and not exists (select 1 from public.meetings m where m.location_id = l.id and m.meeting_date < public._today())
+    limit 3) x), '[]'::jsonb);
+end $function$;
+
+create or replace function public.app_geo_set(p_token text, p_id uuid, p_lat double precision, p_lon double precision)
+returns jsonb language plpgsql security definer set search_path to 'public' as $function$
+declare me public.members := public._auth_member(p_token);
+begin
+  update public.locations l set lat = p_lat, lon = p_lon
+    where l.id = p_id and l.lat is null and p_lat is not null and p_lon is not null
+      and exists (select 1 from public.meetings m where m.location_id = l.id and m.meeting_date >= public._today())
+      and not exists (select 1 from public.meetings m where m.location_id = l.id and m.meeting_date < public._today());
+  return jsonb_build_object('ok', found);
+end $function$;
+
+revoke all on function public.app_geo_todo(text), public.app_geo_set(text, uuid, double precision, double precision) from public;
+grant execute on function public.app_geo_todo(text), public.app_geo_set(text, uuid, double precision, double precision) to anon, authenticated;

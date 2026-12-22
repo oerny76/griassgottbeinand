@@ -11,7 +11,7 @@ Ohne Build-Schritt: reines HTML, CSS und JavaScript. Daten liegen in Supabase (P
 | `deckel.js` | Virtueller Bierdeckel (schwebender Knopf unten rechts, Overlay): Bestellungen, Schlussrechnung, Deckelbuch, alles lokal im Browser; am Stammtisch auf Wunsch nur die Anzahl Bier in die Datenbank (`db/deckel.sql`) |
 | `admin.js`, `paypal.js` | Admin-Tab in der App: Zahlungen, Buchungen, Offen, Letzte |
 | `quotes.js` | Zitatebuch: Sprüche am Stammtisch mit 😂, Spruch der Woche (Push freitags 17 Uhr), Liste in der Chronik (`db/quotes.sql`) |
-| `places.js` | Wunschliste "Da sollten wir mal hin" und Stammtisch-Landkarte (OpenStreetMap-Kacheln, ohne Bibliothek; `db/places.sql`) |
+| `places.js` | Wunschliste "Da sollten wir mal hin" und Stammtisch-Landkarte (OpenStreetMap-Kacheln, ohne Bibliothek; `db/places.sql`). Sucht nach dem Eintragen einer neuen Location deren Koordinaten bei Photon |
 | `config.js` | Öffentliche Verbindungsdaten (URL, öffentlicher Schlüssel, PayPal-Name) |
 | `charts.js` | Statistik-Seite mit den Diagrammen |
 | `trend.js` | Rechenlogik für Durchschnitt und Tendenz der Abwesenheiten (reine Funktionen, mit `node` testbar) |

@@ -3,11 +3,62 @@
 // Die Karte nutzt Kacheln von OpenStreetMap, ohne Bibliothek. Geladen wird erst, wenn man sie aufklappt.
 (function (root) {
   "use strict";
+
+  // ---------- Koordinaten suchen (Photon, OpenStreetMap-Daten) ----------
+  // Läuft im Browser, weil die Suchdienste Anfragen aus Supabase heraus ablehnen.
+  const VENUES = ["restaurant", "pub", "bar", "biergarten", "cafe", "fast_food", "nightclub", "brewery", "hotel", "guest_house", "bowling_alley"];
+  const norm = (s) => String(s || "").toLowerCase().replace(/straße|strasse/g, "str").replace(/ß/g, "ss").replace(/[^a-z0-9äöü]/g, "");
+  // Bester passender Treffer: PLZ oder Ort müssen stimmen, dazu die Straße, sonst muss es eine Gaststätte sein.
+  function pick(features, loc) {
+    const road = norm(String(loc.street || "").replace(/\s*\d.*$/, "")), town = String(loc.city || "").split(" ")[0].toLowerCase();
+    let best = null, bestRank = 9;
+    for (const f of features || []) {
+      const p = f.properties || {}, c = f.geometry && f.geometry.coordinates;
+      if (!c) continue;
+      const zipOk = loc.zip && p.postcode === loc.zip;
+      const townOk = town && [p.city, p.town, p.village, p.district, p.county, p.name].join(" ").toLowerCase().includes(town);
+      if (!zipOk && !townOk) continue;
+      const roadOk = road && [norm(p.street), norm(p.name)].some((x) => x.includes(road));
+      const rank = roadOk && (p.housenumber || p.osm_key === "amenity") ? 0 : VENUES.includes(p.osm_value) ? 1 : roadOk ? 2 : 9;
+      if (rank < bestRank) { bestRank = rank; best = { lat: c[1], lon: c[0], exact: rank === 0 }; }
+    }
+    return best;
+  }
+  if (typeof module !== "undefined" && module.exports) module.exports = { pick };
   if (!root.App) return;
   const { h, rpc, act, toast, hooks, locationSearch } = root.App;
 
   // Zustand überlebt das Neuzeichnen der App.
   const st = { wishOpen: false, name: "", note: "", mapOpen: false, view: null };
+
+  async function search(loc) {
+    const place = [loc.zip, loc.city].filter(Boolean).join(" ");
+    const queries = [[loc.name, loc.street, place], loc.street ? [loc.street, place] : null].filter(Boolean).map((q) => q.filter(Boolean).join(", "));
+    let best = null;
+    for (const q of queries) {
+      if (q !== queries[0]) await new Promise((r) => setTimeout(r, 1100));
+      const res = await fetch("https://photon.komoot.io/api/?limit=5&q=" + encodeURIComponent(q), { referrerPolicy: "no-referrer" });
+      if (!res.ok) break;
+      const hit = pick((await res.json()).features, loc);
+      if (hit && (!best || hit.exact)) best = hit;
+      if (best && best.exact) break;
+    }
+    return best;
+  }
+
+  // Nach dem Eintragen einer Location: fehlende Koordinaten suchen und speichern. Fehler bleiben still, Karte und Wetter fehlen dann eben.
+  async function locate() {
+    try {
+      let found = false;
+      for (const loc of await rpc("app_geo_todo")) {
+        const hit = await search(loc);
+        if (!hit) continue;
+        await rpc("app_geo_set", { p_id: loc.id, p_lat: hit.lat, p_lon: hit.lon });
+        found = true;
+      }
+      if (found) await hooks.reload();
+    } catch (e) { console.warn("Koordinatensuche:", e.message); }
+  }
 
   // ---------- Wunschliste ----------
   function wishRow(w) {
@@ -142,5 +193,5 @@
     return h("section", { class: "card" }, box);
   }
 
-  root.Places = { wishCard, chips, mapCard };
+  root.Places = { wishCard, chips, mapCard, locate };
 })(typeof window !== "undefined" ? window : globalThis);
